@@ -1,0 +1,20 @@
+{
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "auth": {
+    "providers": {
+      "emailPassword": true,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "International Management Journals (IMJ)",
+        "supportEmail": "techwebsid@gmail.com",
+        "authorizedRedirectUris": [
+          "https://journal-pub-2026.firebaseapp.com/__/auth/handler",
+          "https://imj-journal.netlify.app/__/auth/handler",
+          "http://localhost:3000/__/auth/handler"
+        ]
+      }
+    }
+  }
+}

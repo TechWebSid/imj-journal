@@ -6,16 +6,23 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:e2e": "node --env-file=.env.local scripts/e2e-test.mjs"
   },
   "dependencies": {
+    "firebase": "^13.5.0",
+    "firebase-admin": "^14.6.0",
+    "jszip": "^3.10.2",
     "next": "16.5.1",
+    "nodemailer": "^10.6.6",
+    "pdf-lib": "^1.17.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
+    "@types/nodemailer": "^8.0.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",

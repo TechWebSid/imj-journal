@@ -1,0 +1,296 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // This security rules file assumes the following data structures:
+    //
+    // Collection: users
+    // Document ID: {uid} (matches Firebase Auth UID)
+    // Fields:
+    //   - name: string (required, 1..120 chars) - User's full name
+    //   - email: string (required, valid email, <= 254 chars) - User's email
+    //   - mobile: string (optional, 7..20 chars) - Contact phone number
+    //   - institute: string (optional, 1..200 chars) - Affiliation / institution
+    //   - role: string (optional on client create; must be 'author' if set;
+    //     enum: ['author', 'reviewer', 'admin']; immutable for client updates;
+    //     authoritative role is stored in Firebase Auth custom claims)
+    //   - createdAt: timestamp (optional, immutable after creation)
+    //   - updatedAt: timestamp (required, recent server/client timestamp)
+    //
+    // Collection: papers
+    // Document ID: {paperId} (e.g., JN-2026-0001)
+    // Access: Read-only for corresponding author or admin (writes via Admin SDK only).
+    //         Reviewers and public pages read sanitized data via Next.js server.
+    // Fields:
+    //   - paperId: string - Readable paper identifier
+    //   - slug: string - URL slug
+    //   - title: string - Paper title
+    //   - abstract: string - Paper abstract
+    //   - keywords: list - Keywords
+    //   - subject: string - Subject area
+    //   - authors: list - Author objects (contains sensitive emails/mobiles)
+    //   - correspondingUid: string - UID of the corresponding author
+    //   - status: string - Workflow status (submitted, under_review, etc.)
+    //   - manuscriptFile: map - Authenticated Cloudinary file metadata
+    //   - finalPdf: map - Published PDF metadata
+    //   - volume: int/string - Volume reference
+    //   - issue: int/string - Issue reference
+    //   - pages: string - Page range
+    //   - searchTokens: list - Search index tokens
+    //   - createdAt / updatedAt / publishedAt: timestamp
+    //
+    // Subcollection: papers/{paperId}/history
+    // Document ID: {historyId}
+    // Access: Read-only for parent paper's correspondingUid or admin (writes via Admin SDK only).
+    // Fields:
+    //   - status: string
+    //   - note: string
+    //   - by: string
+    //   - at: timestamp
+    //
+    // Collection: reviews
+    // Document ID: {reviewId}
+    // Access: Read-only for assigned reviewer (reviewerUid) or admin (writes via Admin SDK only).
+    // Fields:
+    //   - paperId: string
+    //   - reviewerUid: string
+    //   - comments: string
+    //   - privateNote: string
+    //   - recommendation: string (accept, minor_revision, major_revision, reject)
+    //   - assignedAt: timestamp
+    //   - submittedAt: timestamp
+    //
+    // Collection: payments
+    // Document ID: {paymentId}
+    // Access: Read-only for admin or the paper's correspondingUid (writes via Admin SDK/webhook only).
+    // Fields:
+    //   - paperId: string
+    //   - correspondingUid: string (optional denormalized owner UID)
+    //   - uid: string (optional owner UID)
+    //   - orderId: string
+    //   - paymentId: string
+    //   - amount: number
+    //   - status: string
+    //
+    // Collection: issues
+    // Document ID: {issueId}
+    // Access: Publicly readable when isPublished == true, or by admin (writes via Admin SDK only).
+    // Fields:
+    //   - volume: int
+    //   - number: int
+    //   - month: string
+    //   - year: int
+    //   - isCurrent: bool
+    //   - isPublished: bool
+    //
+    // Collection: certificates
+    // Document ID: {certId}
+    // Access: Publicly readable for certificate verification (no PII; writes via Admin SDK only).
+    // Fields:
+    //   - certificateNo: string
+    //   - paperId: string
+    //   - authorName: string
+    //   - file: map/string
+    //   - issuedAt: timestamp
+    //
+    // Collection: counters
+    // Document ID: {counterId}
+    // Access: Completely denied to clients (Admin SDK transaction only).
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if user owns the resource (for user-owned documents)
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Check if the authenticated user has a specific custom-claim role
+    function hasRole(role) {
+      return isAuthenticated() &&
+             ('role' in request.auth.token) &&
+             request.auth.token.role == role;
+    }
+
+    // Check if the authenticated user is an admin (via Firebase custom claim)
+    function isAdmin() {
+      return hasRole('admin');
+    }
+
+    // Validate required fields exist
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the document contains only the allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that immutable fields have not been added, modified, or deleted
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate email format
+    function isValidEmail(email) {
+      return email is string &&
+             email.size() <= 254 &&
+             email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Validate optional string (if present, must be string and within length)
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+             (request.resource.data[field] is string &&
+              request.resource.data[field].size() >= minLen &&
+              request.resource.data[field].size() <= maxLen);
+    }
+
+    // Validate that a timestamp is recent (within the last 5 minutes and not in the future)
+    function isRecent(time) {
+      return time is timestamp &&
+             time > request.time - duration.value(5, 'm') &&
+             time <= request.time + duration.value(1, 'm');
+    }
+
+    // Check if the authenticated user is the corresponding author of the parent paper
+    function isParentPaperAuthor(paperId) {
+      return isAuthenticated() &&
+             exists(/databases/$(database)/documents/papers/$(paperId)) &&
+             get(/databases/$(database)/documents/papers/$(paperId)).data.correspondingUid == request.auth.uid;
+    }
+
+    // Check if the authenticated user owns the payment (via stored UID or parent paper)
+    function isPaymentOwner() {
+      return isAuthenticated() && (
+        ('correspondingUid' in resource.data && resource.data.correspondingUid == request.auth.uid) ||
+        ('uid' in resource.data && resource.data.uid == request.auth.uid) ||
+        ('paperId' in resource.data &&
+         resource.data.paperId is string &&
+         exists(/databases/$(database)/documents/papers/$(resource.data.paperId)) &&
+         get(/databases/$(database)/documents/papers/$(resource.data.paperId)).data.correspondingUid == request.auth.uid)
+      );
+    }
+
+    // ===============================================================
+    // Domain Validators (Called on BOTH create and update)
+    // ===============================================================
+
+    function isValidUser(data) {
+      return hasOnlyAllowedFields(['name', 'email', 'mobile', 'institute', 'role', 'createdAt', 'updatedAt']) &&
+             hasRequiredFields(['name', 'email', 'updatedAt']) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             isValidEmail(data.email) &&
+             isValidOptionalString('mobile', 7, 20) &&
+             isValidOptionalString('institute', 1, 200) &&
+             (!('role' in data) || (data.role is string && data.role in ['author', 'reviewer', 'admin'])) &&
+             (!('createdAt' in data) || data.createdAt is timestamp) &&
+             data.updatedAt is timestamp;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Users:
+    // - Signed-in user can read their own profile; admins can read all users.
+    // - User can create/update their own profile fields (name, email, mobile,
+    //   institute, updatedAt) without setting a privileged role or modifying role.
+    // - Client deletes are denied (handled via Admin SDK).
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+
+      allow create: if isOwner(uid) &&
+                       isValidUser(request.resource.data) &&
+                       (!('role' in request.resource.data) || request.resource.data.role == 'author') &&
+                       (!('createdAt' in request.resource.data) || isRecent(request.resource.data.createdAt)) &&
+                       isRecent(request.resource.data.updatedAt);
+
+      allow update: if isOwner(uid) &&
+                       isValidUser(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['role', 'createdAt']) &&
+                       isRecent(request.resource.data.updatedAt);
+
+      allow delete: if false;
+    }
+
+    // Papers:
+    // - Contains sensitive author PII (emails/mobile numbers); no public reads.
+    // - Readable only by corresponding author or admin.
+    // - Reviewers and public pages receive sanitized data via Next.js Admin SDK.
+    // - All writes (submission, status, publishing) happen via server Admin SDK.
+    match /papers/{paperId} {
+      allow read: if isAdmin() ||
+                     (isAuthenticated() && resource.data.correspondingUid == request.auth.uid);
+      allow write: if false;
+
+      // Paper status history subcollection:
+      // - Readable by parent paper's correspondingUid or admin.
+      // - Server-only writes.
+      match /history/{historyId} {
+        allow read: if isAdmin() || isParentPaperAuthor(paperId);
+        allow write: if false;
+      }
+    }
+
+    // Reviews:
+    // - Readable only by assigned reviewer or admin.
+    // - Server-only writes via Admin SDK.
+    match /reviews/{reviewId} {
+      allow read: if isAdmin() ||
+                     (isAuthenticated() && resource.data.reviewerUid == request.auth.uid);
+      allow write: if false;
+    }
+
+    // Payments:
+    // - Readable only by admin or the paper's corresponding author.
+    // - All writes denied (Razorpay webhook / server Admin SDK only).
+    match /payments/{paymentId} {
+      allow read: if isAdmin() || isPaymentOwner();
+      allow write: if false;
+    }
+
+    // Issues:
+    // - Publicly readable when isPublished == true, or by admin.
+    // - Server-only writes.
+    match /issues/{issueId} {
+      allow read: if isAdmin() || resource.data.isPublished == true;
+      allow write: if false;
+    }
+
+    // Certificates:
+    // - Publicly readable for certificate verification (contains no PII).
+    // - Server-only writes.
+    match /certificates/{certId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Counters:
+    // - Completely locked down to clients (server transaction only).
+    match /counters/{counterId} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // Default Deny
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

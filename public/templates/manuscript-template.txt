@@ -1,0 +1,27 @@
+INTERNATIONAL MANAGEMENT JOURNALS (IMJ) — MANUSCRIPT FORMAT TEMPLATE (SAMPLE)
+=============================================================================
+
+1. PAPER TITLE
+   Centered, 16 pt, Bold, Title Case
+
+2. ABSTRACT
+   150–250 words summarizing objective, methodology, key findings, and conclusion.
+   Do NOT include author names or affiliations inside the manuscript file (double-blind review).
+
+3. KEYWORDS
+   4–6 comma-separated keywords.
+
+4. INTRODUCTION
+   State the research problem, background, and contribution.
+
+5. METHODOLOGY
+   Describe the experimental, theoretical, or analytical framework.
+
+6. RESULTS & DISCUSSION
+   Present findings clearly with numbered tables and figures.
+
+7. CONCLUSION
+   Summarize key takeaways and future scope.
+
+8. REFERENCES
+   List all cited works in consistent APA or IEEE format.

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="International Management Journals (IMJ) Logo">
+  <rect width="64" height="64" rx="6" fill="#0F1E36" />
+  <rect x="4" y="4" width="56" height="56" rx="4" stroke="#FAF8F5" stroke-opacity="0.22" stroke-width="1.25" />
+  <path d="M14 17.5C21 15.5 27.5 16.5 32 19.5C36.5 16.5 43 15.5 50 17.5V46.5C43 44.5 36.5 45.5 32 48.5C27.5 45.5 21 44.5 14 46.5V17.5Z" stroke="#FAF8F5" stroke-width="1.75" stroke-linejoin="round" />
+  <path d="M32 19.5V48.5" stroke="#FAF8F5" stroke-opacity="0.45" stroke-width="1.25" />
+  <path d="M41 16.5V27L44.5 24.5L48 27V17" fill="#A61C2B" />
+  <text x="32" y="37" text-anchor="middle" fill="#FAF8F5" font-family="Georgia, 'Times New Roman', serif" font-size="13.5" font-weight="700" letter-spacing="1.2">IMJ</text>
+</svg>
