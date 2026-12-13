@@ -5,6 +5,44 @@ import { useState } from "react";
 import { Spinner } from "@/src/components/ui/Spinner";
 import { siteConfig } from "@/src/config/site";
 
+interface RazorpayCheckoutResponse {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+}
+
+interface RazorpayInstance {
+  open: () => void;
+}
+
+declare global {
+  interface Window {
+    Razorpay?: new (options: Record<string, unknown>) => RazorpayInstance;
+  }
+}
+
+function loadRazorpayScript(): Promise<boolean> {
+  if (typeof window !== "undefined" && window.Razorpay) {
+    return Promise.resolve(true);
+  }
+  return new Promise((resolve) => {
+    const existing = document.querySelector<HTMLScriptElement>(
+      'script[src="https://checkout.razorpay.com/v1/checkout.js"]'
+    );
+    if (existing) {
+      existing.addEventListener("load", () => resolve(true), { once: true });
+      existing.addEventListener("error", () => resolve(false), { once: true });
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.async = true;
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
+
 export function PaymentCard({ paperId }: { paperId: string }) {
   const router = useRouter();
   const [processing, setProcessing] = useState(false);
@@ -22,6 +60,9 @@ export function PaymentCard({ paperId }: { paperId: string }) {
 
       const orderData = (await orderRes.json()) as {
         orderId?: string;
+        amount?: number;
+        currency?: string;
+        keyId?: string | null;
         mode?: "dummy" | "razorpay";
         error?: string;
       };
@@ -46,9 +87,50 @@ export function PaymentCard({ paperId }: { paperId: string }) {
         return;
       }
 
-      throw new Error(
-        "Live Razorpay Checkout requires loading Razorpay script with live keys."
-      );
+      const loaded = await loadRazorpayScript();
+      if (!loaded || !window.Razorpay || !orderData.keyId) {
+        throw new Error("Unable to load Razorpay Checkout.");
+      }
+
+      const rzp = new window.Razorpay({
+        key: orderData.keyId,
+        amount: (orderData.amount ?? siteConfig.processingCharge.amount) * 100,
+        currency: orderData.currency ?? siteConfig.processingCharge.currency,
+        name: siteConfig.name,
+        description: `Article Processing Charge (${paperId})`,
+        order_id: orderData.orderId,
+        handler: async (response: RazorpayCheckoutResponse) => {
+          try {
+            const verifyRes = await fetch("/api/payments/verify", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                paperId,
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+              }),
+            });
+            const verifyData = (await verifyRes.json()) as { error?: string };
+            if (!verifyRes.ok) {
+              throw new Error(verifyData.error ?? "Payment verification failed.");
+            }
+            router.refresh();
+          } catch (err) {
+            setError(
+              err instanceof Error ? err.message : "Payment verification failed."
+            );
+          } finally {
+            setProcessing(false);
+          }
+        },
+        modal: {
+          ondismiss: () => setProcessing(false),
+        },
+        theme: { color: "#9E1B32" },
+      });
+      rzp.open();
+      return;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Payment failed.");
     } finally {
@@ -88,8 +170,20 @@ export function PaymentCard({ paperId }: { paperId: string }) {
 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-rule pt-4">
         <p className="text-xs text-ink-muted">
-          Running in <strong>Dummy Payment Mode</strong> until Razorpay live
-          keys are configured in <code className="font-mono">.env.local</code>.
+          {process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID ? (
+            <>
+              Secured by <strong>Razorpay Checkout</strong>{" "}
+              {process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID.startsWith("rzp_test_")
+                ? "(Test Mode)"
+                : ""}
+              .
+            </>
+          ) : (
+            <>
+              Running in <strong>Dummy Payment Mode</strong> until Razorpay keys
+              are configured.
+            </>
+          )}
         </p>
         <button
           type="button"

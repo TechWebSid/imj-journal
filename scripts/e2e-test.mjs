@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import { initializeApp, cert } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
@@ -212,12 +213,34 @@ async function run() {
     const orderJson = await orderRes.json();
     createdOrderId = orderJson.orderId;
 
-    const verifyPayRes = await fetch(`${BASE_URL}/api/payments/dummy-verify`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Cookie: author.cookie },
-      body: JSON.stringify({ paperId: createdPaperId, orderId: createdOrderId }),
-    });
-    assert.equal(verifyPayRes.status, 200, "Dummy payment verify failed");
+    if (orderJson.mode === "razorpay") {
+      const keySecret = process.env.RAZORPAY_KEY_SECRET;
+      assert.ok(keySecret, "RAZORPAY_KEY_SECRET required to verify razorpay mode");
+      const paymentId = `pay_e2e_${Date.now()}`;
+      const signature = crypto
+        .createHmac("sha256", keySecret)
+        .update(`${createdOrderId}|${paymentId}`)
+        .digest("hex");
+
+      const verifyPayRes = await fetch(`${BASE_URL}/api/payments/verify`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: author.cookie },
+        body: JSON.stringify({
+          paperId: createdPaperId,
+          razorpay_order_id: createdOrderId,
+          razorpay_payment_id: paymentId,
+          razorpay_signature: signature,
+        }),
+      });
+      assert.equal(verifyPayRes.status, 200, "Razorpay payment verify failed");
+    } else {
+      const verifyPayRes = await fetch(`${BASE_URL}/api/payments/dummy-verify`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: author.cookie },
+        body: JSON.stringify({ paperId: createdPaperId, orderId: createdOrderId }),
+      });
+      assert.equal(verifyPayRes.status, 200, "Dummy payment verify failed");
+    }
 
     const copyRes = await fetch(
       `${BASE_URL}/api/papers/${createdPaperId}/copyright`,
