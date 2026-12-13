@@ -1,15 +1,63 @@
 "use client";
 
+import { signOut } from "firebase/auth";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { siteConfig } from "@/src/config/site";
+import {
+  getFirebaseAuth,
+  isFirebaseClientConfigured,
+} from "@/src/lib/firebase/client";
 import { BrandLogo } from "../ui/BrandLogo";
 import { CloseIcon, MenuIcon, SearchIcon } from "../ui/icons";
+import { Spinner } from "../ui/Spinner";
+
+interface HeaderUser {
+  uid: string;
+  role: string;
+  email?: string;
+}
 
 export function SiteHeader() {
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [authUser, setAuthUser] = useState<HeaderUser | null | undefined>(
+    undefined
+  );
+  const [signingOut, setSigningOut] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/me", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : { user: null }))
+      .then((data: { user?: HeaderUser | null }) => {
+        if (active) setAuthUser(data.user ?? null);
+      })
+      .catch(() => {
+        if (active) setAuthUser(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [pathname]);
+
+  const handleLogout = async () => {
+    setSigningOut(true);
+    try {
+      if (isFirebaseClientConfigured()) {
+        await signOut(getFirebaseAuth());
+      }
+      await fetch("/api/auth/session", { method: "DELETE" });
+      setAuthUser(null);
+      setMobileOpen(false);
+      router.push("/login");
+      router.refresh();
+    } finally {
+      setSigningOut(false);
+    }
+  };
 
   const isActive = (href: string) => {
     if (href === "/") return pathname === "/";
@@ -34,21 +82,40 @@ export function SiteHeader() {
           </div>
 
           <div className="flex items-center gap-4">
-            <Link
-              href={siteConfig.navigation.actions.login.href}
-              className="font-medium transition-colors hover:text-crimson"
-            >
-              {siteConfig.navigation.actions.login.label}
-            </Link>
-            <span className="text-rule-strong" aria-hidden="true">
-              /
-            </span>
-            <Link
-              href={siteConfig.navigation.actions.register.href}
-              className="font-medium transition-colors hover:text-crimson"
-            >
-              {siteConfig.navigation.actions.register.label}
-            </Link>
+            {authUser === undefined ? (
+              <span
+                aria-hidden="true"
+                className="inline-block h-3.5 w-24 rounded-sm bg-rule/60"
+              />
+            ) : authUser ? (
+              <button
+                type="button"
+                disabled={signingOut}
+                onClick={handleLogout}
+                className="inline-flex items-center gap-1.5 font-medium text-ink transition-colors hover:text-crimson disabled:opacity-50"
+              >
+                {signingOut ? <Spinner /> : null}
+                <span>{signingOut ? "Logging out…" : "Logout"}</span>
+              </button>
+            ) : (
+              <>
+                <Link
+                  href={siteConfig.navigation.actions.login.href}
+                  className="font-medium transition-colors hover:text-crimson"
+                >
+                  {siteConfig.navigation.actions.login.label}
+                </Link>
+                <span className="text-rule-strong" aria-hidden="true">
+                  /
+                </span>
+                <Link
+                  href={siteConfig.navigation.actions.register.href}
+                  className="font-medium transition-colors hover:text-crimson"
+                >
+                  {siteConfig.navigation.actions.register.label}
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </div>
