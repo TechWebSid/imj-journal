@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "firebase": "^13.5.0",
-    "firebase-admin": "^14.6.0",
+    "firebase-admin": "^13.10.0",
     "jszip": "^3.10.2",
     "next": "16.5.1",
     "nodemailer": "^10.6.6",
