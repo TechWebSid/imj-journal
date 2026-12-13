@@ -1,7 +1,6 @@
-import fs from "node:fs/promises";
-import path from "node:path";
 import JSZip from "jszip";
 import { siteConfig } from "@/src/config/site";
+import { getImjLogoBuffer } from "./imj-logo-data";
 
 export interface BrandingMeta {
   paperId: string;
@@ -21,8 +20,7 @@ function escapeXml(text: string): string {
 }
 
 async function loadImjLogoPng(): Promise<Buffer> {
-  const logoPath = path.join(process.cwd(), "public", "imj-logo.png");
-  return fs.readFile(logoPath);
+  return getImjLogoBuffer();
 }
 
 function buildHeaderXml(meta: BrandingMeta): string {

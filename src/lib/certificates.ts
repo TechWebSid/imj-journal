@@ -1,7 +1,6 @@
-import fs from "node:fs/promises";
-import path from "node:path";
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
 import { siteConfig } from "@/src/config/site";
+import { getImjLogoBuffer } from "@/src/lib/branding/imj-logo-data";
 
 export interface CertificatePdfInput {
   certificateNo: string;
@@ -25,8 +24,7 @@ export async function generateCertificatePdf(
   const page = pdfDoc.addPage([842, 595]); // A4 Landscape
   const { width, height } = page.getSize();
 
-  const logoPath = path.join(process.cwd(), "public", "imj-logo.png");
-  const logoBytes = await fs.readFile(logoPath);
+  const logoBytes = getImjLogoBuffer();
   const logoImage = await pdfDoc.embedPng(logoBytes);
 
   const serifBold = await pdfDoc.embedFont(StandardFonts.TimesRomanBold);

@@ -1,8 +1,7 @@
-import fs from "node:fs/promises";
-import path from "node:path";
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
 import { siteConfig } from "@/src/config/site";
 import type { BrandingMeta } from "./docx-wrapper";
+import { getImjLogoBuffer } from "./imj-logo-data";
 
 export async function stampPdfWithBranding(
   pdfBuffer: Buffer,
@@ -11,8 +10,7 @@ export async function stampPdfWithBranding(
   const srcDoc = await PDFDocument.load(pdfBuffer);
   const outDoc = await PDFDocument.create();
 
-  const logoPath = path.join(process.cwd(), "public", "imj-logo.png");
-  const logoBytes = await fs.readFile(logoPath);
+  const logoBytes = getImjLogoBuffer();
   const logoImage = await outDoc.embedPng(logoBytes);
 
   const serifBold = await outDoc.embedFont(StandardFonts.TimesRomanBold);
