@@ -34,11 +34,11 @@ async function AdminUsersContent() {
               key={u.uid}
               className="flex flex-col justify-between gap-3 p-5 sm:flex-row sm:items-center"
             >
-              <div>
-                <p className="font-serif text-lg font-semibold text-ink">
+              <div className="min-w-0">
+                <p className="truncate font-serif text-lg font-semibold text-ink">
                   {u.name || "Unnamed User"}
                 </p>
-                <p className="text-xs text-ink-muted">
+                <p className="break-all text-xs text-ink-muted">
                   {u.email}
                   {u.institute ? ` · ${u.institute}` : ""}
                 </p>

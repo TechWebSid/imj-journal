@@ -36,17 +36,17 @@ async function AdminSubmissionsContent() {
               key={sub.paperId}
               className="flex flex-col justify-between gap-3 p-5 sm:flex-row sm:items-center"
             >
-              <div>
+              <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <span className="font-mono text-xs font-semibold text-crimson">
                     {sub.paperId}
                   </span>
                   <StatusBadge status={sub.status} />
                 </div>
-                <h2 className="mt-1.5 font-serif text-xl font-semibold text-ink">
+                <h2 className="mt-1.5 break-words font-serif text-xl font-semibold text-ink">
                   {sub.title}
                 </h2>
-                <p className="mt-1 text-xs text-ink-muted">
+                <p className="mt-1 break-all text-xs text-ink-muted">
                   {sub.subject} · {sub.authorsCount} author(s) ·{" "}
                   {sub.correspondingEmail}
                 </p>

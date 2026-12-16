@@ -190,7 +190,7 @@ export function PublishPaperForm({
         </div>
       ) : null}
 
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div>
           <label className="block text-xs text-ink-muted">Volume</label>
           <input

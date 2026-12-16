@@ -19,14 +19,37 @@ interface HeaderUser {
   email?: string;
 }
 
+interface HeaderJournal {
+  slug: string;
+  name: string;
+  shortName: string;
+}
+
 export function SiteHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileJournalsOpen, setMobileJournalsOpen] = useState(false);
+  const [journals, setJournals] = useState<HeaderJournal[]>([]);
   const [authUser, setAuthUser] = useState<HeaderUser | null | undefined>(
     undefined
   );
   const [signingOut, setSigningOut] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/journals")
+      .then((res) => (res.ok ? res.json() : { journals: [] }))
+      .then((data: { journals?: HeaderJournal[] }) => {
+        if (active && Array.isArray(data.journals)) {
+          setJournals(data.journals);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -68,8 +91,8 @@ export function SiteHeader() {
     <header className="sticky top-0 z-40 border-b border-rule bg-paper/95 backdrop-blur-sm">
       {/* Top Utility Strip */}
       <div className="border-b border-rule bg-stone/70">
-        <div className="editorial-container flex h-9 items-center justify-between text-xs text-ink-secondary">
-          <div className="flex items-center gap-3 overflow-hidden">
+        <div className="editorial-container flex h-9 items-center justify-between gap-3 text-xs text-ink-secondary">
+          <div className="flex min-w-0 items-center gap-3 overflow-hidden">
             <span className="truncate font-medium tracking-wide">
               ISSN (Online): {siteConfig.issn.online}
             </span>
@@ -81,7 +104,7 @@ export function SiteHeader() {
             </span>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex shrink-0 items-center gap-3 sm:gap-4">
             {authUser === undefined ? (
               <span
                 aria-hidden="true"
@@ -121,16 +144,16 @@ export function SiteHeader() {
       </div>
 
       {/* Main Masthead */}
-      <div className="editorial-container flex items-center justify-between gap-4 py-4">
+      <div className="editorial-container flex items-center justify-between gap-3 py-3.5 sm:gap-4 sm:py-4">
         <Link
           href="/"
-          className="group focus:outline-none"
+          className="group min-w-0 flex-1 focus:outline-none"
           onClick={() => setMobileOpen(false)}
         >
           <BrandLogo variant="light" showTagline />
         </Link>
 
-        <div className="flex items-center gap-2.5 sm:gap-3">
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           <Link
             href={siteConfig.navigation.actions.search.href}
             aria-label="Search published papers"
@@ -171,6 +194,50 @@ export function SiteHeader() {
         <div className="editorial-container flex items-center gap-7">
           {siteConfig.navigation.primary.map((item) => {
             const active = isActive(item.href);
+            if (item.href === "/journals" && journals.length > 0) {
+              return (
+                <div key={item.href} className="group relative">
+                  <Link
+                    href={item.href}
+                    className={`relative inline-flex items-center gap-1 py-3 text-sm font-medium transition-colors ${
+                      active
+                        ? "text-crimson"
+                        : "text-ink-secondary hover:text-ink"
+                    }`}
+                  >
+                    {item.label}
+                    <span className="text-[10px] opacity-70" aria-hidden="true">
+                      ▾
+                    </span>
+                    {active ? (
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-x-0 bottom-0 h-0.5 bg-crimson"
+                      />
+                    ) : null}
+                  </Link>
+                  <div className="invisible absolute left-0 top-full z-50 w-72 rounded-sm border border-rule bg-surface py-1.5 opacity-0 shadow-lg transition-all group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
+                    {journals.map((j) => (
+                      <Link
+                        key={j.slug}
+                        href={`/journals/${j.slug}`}
+                        className="block px-4 py-2 text-xs font-medium text-ink-secondary transition-colors hover:bg-stone hover:text-crimson"
+                      >
+                        {j.name}
+                      </Link>
+                    ))}
+                    <div className="mt-1 border-t border-rule pt-1">
+                      <Link
+                        href="/journals"
+                        className="block px-4 py-2 text-xs font-semibold text-crimson hover:bg-stone"
+                      >
+                        View All Journals →
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              );
+            }
             return (
               <Link
                 key={item.href}
@@ -203,6 +270,45 @@ export function SiteHeader() {
           >
             {siteConfig.navigation.primary.map((item) => {
               const active = isActive(item.href);
+              if (item.href === "/journals" && journals.length > 0) {
+                return (
+                  <div key={item.href} className="py-1">
+                    <div className="flex items-center justify-between">
+                      <Link
+                        href={item.href}
+                        onClick={() => setMobileOpen(false)}
+                        className={`py-2 text-sm font-medium ${
+                          active ? "text-crimson" : "text-ink-secondary"
+                        }`}
+                      >
+                        {item.label}
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => setMobileJournalsOpen((p) => !p)}
+                        className="px-2 py-1 text-xs font-medium text-ink-muted"
+                        aria-expanded={mobileJournalsOpen}
+                      >
+                        {mobileJournalsOpen ? "Hide" : "List"}
+                      </button>
+                    </div>
+                    {mobileJournalsOpen ? (
+                      <div className="mb-2 flex flex-col gap-1 border-l-2 border-rule pl-3">
+                        {journals.map((j) => (
+                          <Link
+                            key={j.slug}
+                            href={`/journals/${j.slug}`}
+                            onClick={() => setMobileOpen(false)}
+                            className="py-1.5 text-xs text-ink-secondary hover:text-crimson"
+                          >
+                            {j.name}
+                          </Link>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              }
               return (
                 <Link
                   key={item.href}
@@ -224,6 +330,34 @@ export function SiteHeader() {
               >
                 {siteConfig.navigation.actions.submit.label}
               </Link>
+              {authUser ? (
+                <button
+                  type="button"
+                  disabled={signingOut}
+                  onClick={handleLogout}
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-sm border border-rule-strong bg-paper px-4 text-sm font-medium text-ink transition-colors hover:bg-stone disabled:opacity-50"
+                >
+                  {signingOut ? <Spinner /> : null}
+                  <span>{signingOut ? "Logging out…" : "Logout"}</span>
+                </button>
+              ) : authUser === null ? (
+                <div className="grid grid-cols-2 gap-2">
+                  <Link
+                    href={siteConfig.navigation.actions.login.href}
+                    onClick={() => setMobileOpen(false)}
+                    className="inline-flex h-10 items-center justify-center rounded-sm border border-rule-strong bg-paper px-4 text-sm font-medium text-ink transition-colors hover:bg-stone"
+                  >
+                    {siteConfig.navigation.actions.login.label}
+                  </Link>
+                  <Link
+                    href={siteConfig.navigation.actions.register.href}
+                    onClick={() => setMobileOpen(false)}
+                    className="inline-flex h-10 items-center justify-center rounded-sm border border-rule-strong bg-paper px-4 text-sm font-medium text-ink transition-colors hover:bg-stone"
+                  >
+                    {siteConfig.navigation.actions.register.label}
+                  </Link>
+                </div>
+              ) : null}
             </div>
           </nav>
         </div>

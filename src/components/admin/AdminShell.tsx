@@ -9,6 +9,7 @@ import type { SessionUser } from "@/src/lib/auth/session";
 const ADMIN_NAV = [
   { label: "Overview", href: "/admin" },
   { label: "Submissions", href: "/admin/submissions" },
+  { label: "Our Journals", href: "/admin/journals" },
   { label: "Users", href: "/admin/users" },
   { label: "Volumes & Issues", href: "/admin/issues" },
   { label: "Payments", href: "/admin/payments" },

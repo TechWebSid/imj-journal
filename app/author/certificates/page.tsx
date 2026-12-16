@@ -38,14 +38,14 @@ async function CertificatesContent() {
               key={cert.certificateNo}
               className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center"
             >
-              <div>
+              <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2.5 text-xs">
                   <span className="font-mono font-semibold text-crimson">
                     {cert.certificateNo}
                   </span>
                   <span className="text-ink-muted">· {cert.paperId}</span>
                 </div>
-                <h2 className="mt-1 font-serif text-lg font-semibold text-ink">
+                <h2 className="mt-1 break-words font-serif text-lg font-semibold text-ink">
                   {cert.paperTitle}
                 </h2>
                 <p className="mt-1 text-xs text-ink-muted">

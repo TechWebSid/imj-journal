@@ -33,11 +33,11 @@ async function AdminPaymentsContent() {
               key={pay.id}
               className="flex flex-wrap items-center justify-between gap-3 p-5 text-sm"
             >
-              <div>
+              <div className="min-w-0">
                 <span className="font-mono text-xs font-semibold text-crimson">
                   {pay.paperId}
                 </span>
-                <p className="mt-1 font-mono text-xs text-ink-muted">
+                <p className="mt-1 break-all font-mono text-xs text-ink-muted">
                   Order: {pay.orderId} {pay.paymentId ? `· ${pay.paymentId}` : ""}
                 </p>
               </div>

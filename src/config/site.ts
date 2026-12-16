@@ -48,6 +48,7 @@ export const siteConfig = {
   navigation: {
     primary: [
       { label: "Home", href: "/" },
+      { label: "Our Journals", href: "/journals" },
       { label: "Current Issue", href: "/current-issue" },
       { label: "Archive", href: "/archive" },
       { label: "Call for Papers", href: "/call-for-papers" },
