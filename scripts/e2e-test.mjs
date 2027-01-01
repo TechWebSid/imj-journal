@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import crypto from "node:crypto";
 import { initializeApp, cert } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
@@ -56,7 +55,7 @@ async function run() {
     console.log(`✓ ${step}${detail ? ` — ${detail}` : ""}`);
 
   let createdPaperId = null;
-  let createdOrderId = null;
+  let createdPaymentId = null;
   let createdCertNos = [];
 
   try {
@@ -127,7 +126,7 @@ async function run() {
         subject: "Management & Commerce",
         keywords: ["E2E", "Automation", "Publishing"],
         abstract:
-          "Automated end-to-end verification manuscript abstract testing submission, blind peer review, dummy payment, copyright signing, and branded PDF publishing.",
+          "Automated end-to-end verification manuscript abstract testing submission, blind peer review, manual QR payment verification, copyright signing, and branded PDF publishing.",
         authors: [
           {
             name: "Dr. E2E Author",
@@ -190,7 +189,7 @@ async function run() {
     assert.equal(revSubmitRes.status, 200, "Submit review failed");
     log("6. Reviewer blind check (0 PII leaked) & review submitted");
 
-    // 7. Admin accepts -> Author dummy pays -> Author signs copyright
+    // 7. Admin accepts -> Author submits manual QR proof -> Admin verifies -> Author signs copyright
     const decRes = await fetch(
       `${BASE_URL}/api/admin/papers/${createdPaperId}/decision`,
       {
@@ -204,43 +203,52 @@ async function run() {
     );
     assert.equal(decRes.status, 200, "Admin decision failed");
 
-    const orderRes = await fetch(`${BASE_URL}/api/payments/create-order`, {
+    const paySubmitRes = await fetch(`${BASE_URL}/api/payments/submit`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Cookie: author.cookie },
-      body: JSON.stringify({ paperId: createdPaperId }),
+      body: JSON.stringify({
+        paperId: createdPaperId,
+        payerName: "Dr. E2E Author",
+        transactionId: `UTR${Date.now()}`,
+        paymentMethod: "upi_qr",
+        paidAtDate: new Date().toISOString().slice(0, 10),
+        authorNote: "E2E automated QR payment submission.",
+      }),
     });
-    assert.equal(orderRes.status, 200, "Create payment order failed");
-    const orderJson = await orderRes.json();
-    createdOrderId = orderJson.orderId;
+    assert.equal(paySubmitRes.status, 201, "Manual payment submit failed");
+    const paySubmitJson = await paySubmitRes.json();
+    assert.equal(paySubmitJson.status, "payment_pending", "Expected payment_pending status");
+    createdPaymentId = paySubmitJson.paymentId;
 
-    if (orderJson.mode === "razorpay") {
-      const keySecret = process.env.RAZORPAY_KEY_SECRET;
-      assert.ok(keySecret, "RAZORPAY_KEY_SECRET required to verify razorpay mode");
-      const paymentId = `pay_e2e_${Date.now()}`;
-      const signature = crypto
-        .createHmac("sha256", keySecret)
-        .update(`${createdOrderId}|${paymentId}`)
-        .digest("hex");
-
-      const verifyPayRes = await fetch(`${BASE_URL}/api/payments/verify`, {
+    // Ensure copyright signing is blocked until admin verifies payment
+    const blockedCopyRes = await fetch(
+      `${BASE_URL}/api/papers/${createdPaperId}/copyright`,
+      {
         method: "POST",
         headers: { "Content-Type": "application/json", Cookie: author.cookie },
+        body: JSON.stringify({ signedName: "Dr. E2E Author", agreed: true }),
+      }
+    );
+    assert.equal(
+      blockedCopyRes.status,
+      400,
+      "Copyright should be blocked while payment_pending"
+    );
+
+    const adminVerifyRes = await fetch(
+      `${BASE_URL}/api/admin/payments/${createdPaymentId}/verify`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: admin.cookie },
         body: JSON.stringify({
-          paperId: createdPaperId,
-          razorpay_order_id: createdOrderId,
-          razorpay_payment_id: paymentId,
-          razorpay_signature: signature,
+          action: "approve",
+          note: "E2E manual UTR verified.",
         }),
-      });
-      assert.equal(verifyPayRes.status, 200, "Razorpay payment verify failed");
-    } else {
-      const verifyPayRes = await fetch(`${BASE_URL}/api/payments/dummy-verify`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Cookie: author.cookie },
-        body: JSON.stringify({ paperId: createdPaperId, orderId: createdOrderId }),
-      });
-      assert.equal(verifyPayRes.status, 200, "Dummy payment verify failed");
-    }
+      }
+    );
+    assert.equal(adminVerifyRes.status, 200, "Admin manual payment verify failed");
+    const adminVerifyJson = await adminVerifyRes.json();
+    assert.equal(adminVerifyJson.paperStatus, "payment_done", "Expected payment_done status");
 
     const copyRes = await fetch(
       `${BASE_URL}/api/papers/${createdPaperId}/copyright`,
@@ -251,7 +259,7 @@ async function run() {
       }
     );
     assert.equal(copyRes.status, 200, "Copyright sign failed");
-    log("7. Admin acceptance, dummy payment & copyright signature");
+    log("7. Admin acceptance, manual QR payment verification & copyright signature");
 
     // 8. Admin Branded DOCX + Stamp PDF + Publish
     const brandedDocxRes = await fetch(
@@ -341,8 +349,8 @@ async function run() {
         .get();
       await Promise.all(revSnap.docs.map((d) => d.ref.delete()));
     }
-    if (createdOrderId) {
-      await adminDb.collection("payments").doc(createdOrderId).delete();
+    if (createdPaymentId) {
+      await adminDb.collection("payments").doc(createdPaymentId).delete();
     }
     for (const c of createdCertNos) {
       await adminDb.collection("certificates").doc(c).delete();

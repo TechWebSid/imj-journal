@@ -49,9 +49,12 @@ export default function ProcessingChargesPage() {
             Payment & Refunds
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-ink-secondary">
-            Payments are processed securely via Razorpay from your Author
-            Dashboard once your paper status reaches{" "}
-            <strong className="text-ink">Accepted</strong>.
+            Once your paper status reaches{" "}
+            <strong className="text-ink">Accepted</strong>, scan the UPI QR code
+            from your Author Dashboard, submit your UTR / Transaction Reference
+            ID (along with an optional receipt screenshot), and our editorial
+            office will manually verify the payment before unlocking the
+            Copyright Form.
           </p>
           <div className="mt-6 flex flex-col gap-3">
             <Link

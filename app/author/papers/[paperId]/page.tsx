@@ -23,7 +23,7 @@ async function PaperStatusContent({
 }) {
   const { paperId } = await params;
   const user = await requireServerUser(["author", "admin"]);
-  const { paper, history } = await getAuthorPaperDetail(
+  const { paper, history, latestPayment } = await getAuthorPaperDetail(
     user.uid,
     paperId,
     user.role === "admin"
@@ -55,8 +55,13 @@ async function PaperStatusContent({
           <RevisionUpload paperId={paper.paperId} />
         ) : null}
 
-        {paper.status === "accepted" ? (
-          <PaymentCard paperId={paper.paperId} />
+        {paper.status === "accepted" || paper.status === "payment_pending" ? (
+          <PaymentCard
+            paperId={paper.paperId}
+            paperStatus={paper.status}
+            defaultPayerName={user.name}
+            latestPayment={latestPayment}
+          />
         ) : null}
 
         {paper.status === "payment_done" ? (

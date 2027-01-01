@@ -4,6 +4,7 @@ export type PaperStatus =
   | "revision_requested"
   | "rejected"
   | "accepted"
+  | "payment_pending"
   | "payment_done"
   | "copyright_signed"
   | "published";

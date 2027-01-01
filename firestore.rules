@@ -67,15 +67,25 @@ service cloud.firestore {
     //
     // Collection: payments
     // Document ID: {paymentId}
-    // Access: Read-only for admin or the paper's correspondingUid (writes via Admin SDK/webhook only).
+    // Access: Read-only for admin or the paper's correspondingUid (writes via server Admin SDK only).
     // Fields:
     //   - paperId: string
-    //   - correspondingUid: string (optional denormalized owner UID)
-    //   - uid: string (optional owner UID)
-    //   - orderId: string
-    //   - paymentId: string
+    //   - paperTitle: string
+    //   - correspondingUid: string (owner UID)
+    //   - payerName: string
+    //   - payerEmail: string
+    //   - transactionId: string
+    //   - paymentMethod: string
+    //   - paidAtDate: string
     //   - amount: number
-    //   - status: string
+    //   - currency: string
+    //   - mode: string
+    //   - status: string (pending_verification, verified, rejected)
+    //   - proofUrl: string
+    //   - proofFileName: string
+    //   - authorNote: string
+    //   - adminNote: string
+    //   - verifiedBy: string
     //
     // Collection: issues
     // Document ID: {issueId}
@@ -258,7 +268,7 @@ service cloud.firestore {
 
     // Payments:
     // - Readable only by admin or the paper's corresponding author.
-    // - All writes denied (Razorpay webhook / server Admin SDK only).
+    // - All writes denied (server Admin SDK only).
     match /payments/{paymentId} {
       allow read: if isAdmin() || isPaymentOwner();
       allow write: if false;

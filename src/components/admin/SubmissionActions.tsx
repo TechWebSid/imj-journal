@@ -21,8 +21,14 @@ export function SubmissionActions({
   const [selectedReviewer, setSelectedReviewer] = useState(
     reviewers[0]?.uid ?? ""
   );
+  const DECISION_STATUSES: PaperStatus[] = [
+    "under_review",
+    "revision_requested",
+    "accepted",
+    "rejected",
+  ];
   const [decisionStatus, setDecisionStatus] = useState<PaperStatus>(
-    currentStatus === "submitted" ? "under_review" : currentStatus
+    DECISION_STATUSES.includes(currentStatus) ? currentStatus : "under_review"
   );
   const [decisionNote, setDecisionNote] = useState("");
   const [busy, setBusy] = useState<"assign" | "decision" | null>(null);

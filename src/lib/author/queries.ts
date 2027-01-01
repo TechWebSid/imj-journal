@@ -1,5 +1,9 @@
 import { getAdminDb } from "@/src/lib/firebase/admin";
 import type { ManuscriptFileMeta, PaperStatus } from "@/src/lib/papers";
+import {
+  normalizePaymentDoc,
+  type ManualPaymentRecord,
+} from "@/src/lib/payments";
 
 export interface AuthorPaperSummary {
   paperId: string;
@@ -99,6 +103,7 @@ export async function getAuthorPaperDetail(
 ): Promise<{
   paper: (AuthorPaperSummary & { abstract: string; keywords: string[] }) | null;
   history: PaperHistoryEntry[];
+  latestPayment: ManualPaymentRecord | null;
   dbReady: boolean;
 }> {
   try {
@@ -107,18 +112,22 @@ export async function getAuthorPaperDetail(
     const snap = await docRef.get();
 
     if (!snap.exists) {
-      return { paper: null, history: [], dbReady: true };
+      return { paper: null, history: [], latestPayment: null, dbReady: true };
     }
 
     const d = snap.data()!;
     if (!isAdmin && d.correspondingUid !== uid) {
-      return { paper: null, history: [], dbReady: true };
+      return { paper: null, history: [], latestPayment: null, dbReady: true };
     }
 
-    const historySnap = await docRef
-      .collection("history")
-      .orderBy("at", "asc")
-      .get();
+    const [historySnap, paymentsSnap] = await Promise.all([
+      docRef.collection("history").orderBy("at", "asc").get(),
+      db
+        .collection("payments")
+        .where("paperId", "==", paperId)
+        .limit(20)
+        .get(),
+    ]);
 
     const history: PaperHistoryEntry[] = historySnap.docs.map((h) => {
       const hd = h.data();
@@ -130,6 +139,10 @@ export async function getAuthorPaperDetail(
         atIso: toIso(hd.at),
       };
     });
+
+    const payments = paymentsSnap.docs
+      .map((doc) => normalizePaymentDoc(doc.id, doc.data()))
+      .sort((a, b) => b.createdAtIso.localeCompare(a.createdAtIso));
 
     return {
       paper: {
@@ -152,10 +165,11 @@ export async function getAuthorPaperDetail(
             : null,
       },
       history,
+      latestPayment: payments[0] ?? null,
       dbReady: true,
     };
   } catch {
-    return { paper: null, history: [], dbReady: false };
+    return { paper: null, history: [], latestPayment: null, dbReady: false };
   }
 }
 

@@ -33,6 +33,10 @@ export const siteConfig = {
     symbol: "₹",
     amount: 1500,
     formatted: "₹1,500",
+    upiId: "imjournals.demo@upi",
+    payeeName: "International Management Journals",
+    qrImagePath: "/payment-qr.svg",
+    isDemoQr: true,
     note: "Payable only after peer-review acceptance. Includes editorial processing, DOI/archival hosting, and author certificates.",
   },
   subjects: [

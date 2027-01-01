@@ -7,6 +7,7 @@ export type EmailEvent =
   | "rejected"
   | "accepted"
   | "payment_done"
+  | "payment_rejected"
   | "published"
   | "reviewer_assigned";
 
@@ -31,6 +32,7 @@ const SUBJECT_MAP: Record<EmailEvent, string> = {
   rejected: "Editorial Decision on Your Manuscript",
   accepted: "Manuscript Accepted for Publication",
   payment_done: "Processing Charge Payment Confirmed",
+  payment_rejected: "Action Required: Payment Verification Issue",
   published: "Manuscript Published Online",
   reviewer_assigned: "New Peer-Review Assignment",
 };

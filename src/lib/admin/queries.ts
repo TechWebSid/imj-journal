@@ -4,8 +4,14 @@ import type {
   PaperAuthorInput,
   PaperStatus,
 } from "@/src/lib/papers";
+import {
+  normalizePaymentDoc,
+  type ManualPaymentRecord,
+} from "@/src/lib/payments";
 import type { ReviewRecommendation } from "@/src/lib/reviewer/queries";
 import type { UserRole } from "@/src/lib/roles";
+
+export type { ManualPaymentRecord };
 
 export interface AdminUserRecord {
   uid: string;
@@ -35,15 +41,6 @@ export interface AdminIssueRecord {
   year: number;
   isCurrent: boolean;
   isPublished: boolean;
-}
-
-export interface AdminPaymentRecord {
-  id: string;
-  paperId: string;
-  orderId: string;
-  paymentId: string;
-  amount: number;
-  status: string;
 }
 
 export interface AdminReviewRecord {
@@ -90,6 +87,7 @@ export async function getAdminOverviewData() {
         accepted: papers.filter(
           (p) =>
             p.status === "accepted" ||
+            p.status === "payment_pending" ||
             p.status === "payment_done" ||
             p.status === "copyright_signed"
         ).length,
@@ -200,13 +198,18 @@ export async function getAdminSubmissionDetail(paperId: string) {
     const paperRef = db.collection("papers").doc(paperId);
     const snap = await paperRef.get();
     if (!snap.exists) {
-      return { paper: null, reviews: [], reviewers: [], dbReady: true };
+      return { paper: null, reviews: [], reviewers: [], payments: [], dbReady: true };
     }
 
     const d = snap.data()!;
-    const [reviewsSnap, reviewersSnap] = await Promise.all([
+    const [reviewsSnap, reviewersSnap, paymentsSnap] = await Promise.all([
       db.collection("reviews").where("paperId", "==", paperId).get(),
       db.collection("users").where("role", "==", "reviewer").get(),
+      db
+        .collection("payments")
+        .where("paperId", "==", paperId)
+        .limit(20)
+        .get(),
     ]);
 
     const reviewerMap = new Map(
@@ -241,6 +244,10 @@ export async function getAdminSubmissionDetail(paperId: string) {
       };
     });
 
+    const payments: ManualPaymentRecord[] = paymentsSnap.docs
+      .map((doc) => normalizePaymentDoc(doc.id, doc.data()))
+      .sort((a, b) => b.createdAtIso.localeCompare(a.createdAtIso));
+
     return {
       dbReady: true,
       paper: {
@@ -258,9 +265,10 @@ export async function getAdminSubmissionDetail(paperId: string) {
       },
       reviews,
       reviewers,
+      payments,
     };
   } catch {
-    return { paper: null, reviews: [], reviewers: [], dbReady: false };
+    return { paper: null, reviews: [], reviewers: [], payments: [], dbReady: false };
   }
 }
 
@@ -294,23 +302,20 @@ export async function getAdminIssues(): Promise<{
 }
 
 export async function getAdminPayments(): Promise<{
-  payments: AdminPaymentRecord[];
+  payments: ManualPaymentRecord[];
   dbReady: boolean;
 }> {
   try {
     const db = getAdminDb();
-    const snap = await db.collection("payments").limit(100).get();
-    const payments: AdminPaymentRecord[] = snap.docs.map((doc) => {
-      const d = doc.data();
-      return {
-        id: doc.id,
-        paperId: String(d.paperId ?? ""),
-        orderId: String(d.orderId ?? ""),
-        paymentId: String(d.paymentId ?? ""),
-        amount: Number(d.amount ?? 0),
-        status: String(d.status ?? "created"),
-      };
-    });
+    const snap = await db.collection("payments").limit(200).get();
+    const payments: ManualPaymentRecord[] = snap.docs
+      .map((doc) => normalizePaymentDoc(doc.id, doc.data()))
+      .sort((a, b) => {
+        const aPending = a.status === "pending_verification" ? 0 : 1;
+        const bPending = b.status === "pending_verification" ? 0 : 1;
+        if (aPending !== bPending) return aPending - bPending;
+        return b.createdAtIso.localeCompare(a.createdAtIso);
+      });
     return { payments, dbReady: true };
   } catch {
     return { payments: [], dbReady: false };

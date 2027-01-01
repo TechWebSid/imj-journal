@@ -7,6 +7,7 @@ const STATUS_LABELS: Record<PaperStatus, string> = {
   revision_requested: "Revision Requested",
   rejected: "Rejected",
   accepted: "Accepted",
+  payment_pending: "Payment Under Verification",
   payment_done: "Payment Completed",
   copyright_signed: "Copyright Signed",
   published: "Published",
@@ -27,6 +28,7 @@ const STATUS_RANK: Record<PaperStatus, number> = {
   revision_requested: 1,
   rejected: 1,
   accepted: 2,
+  payment_pending: 2,
   payment_done: 3,
   copyright_signed: 4,
   published: 5,
@@ -40,7 +42,9 @@ export function StatusBadge({ status }: { status: PaperStatus }) {
         ? "bg-crimson text-white"
         : status === "revision_requested"
           ? "border border-crimson/40 bg-crimson/10 text-crimson"
-          : "bg-stone text-ink";
+          : status === "payment_pending"
+            ? "border border-ink/30 bg-stone text-ink"
+            : "bg-stone text-ink";
 
   return (
     <span

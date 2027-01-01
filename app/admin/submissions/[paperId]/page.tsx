@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AdminShell } from "@/src/components/admin/AdminShell";
+import { PaymentVerificationActions } from "@/src/components/admin/PaymentVerificationActions";
 import { PublishPaperForm } from "@/src/components/admin/PublishPaperForm";
 import { SubmissionActions } from "@/src/components/admin/SubmissionActions";
 import { StatusBadge } from "@/src/components/author/StatusTimeline";
@@ -12,6 +13,7 @@ import { PageHeaderSkeleton } from "@/src/components/ui/Skeletons";
 import { getAdminSubmissionDetail } from "@/src/lib/admin/queries";
 import { requireServerUser } from "@/src/lib/auth/session";
 import { isConvertApiConfigured } from "@/src/lib/branding/docx-to-pdf";
+import { PAYMENT_METHOD_LABELS } from "@/src/lib/payments";
 
 export const metadata: Metadata = {
   title: "Submission Detail",
@@ -25,7 +27,9 @@ async function AdminSubmissionDetailContent({
 }) {
   const { paperId } = await params;
   const user = await requireServerUser(["admin"]);
-  const { paper, reviews, reviewers } = await getAdminSubmissionDetail(paperId);
+  const { paper, reviews, reviewers, payments } =
+    await getAdminSubmissionDetail(paperId);
+  const latestPayment = payments[0] ?? null;
 
   if (!paper) {
     notFound();
@@ -142,6 +146,103 @@ async function AdminSubmissionDetailContent({
         </div>
 
         <div className="space-y-6 lg:col-span-5">
+          {latestPayment ? (
+            <div className="rounded-sm border border-rule bg-surface p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-serif text-xl font-semibold text-ink">
+                  Manual Payment Verification
+                </h2>
+                <span
+                  className={`inline-flex items-center rounded-sm px-2.5 py-0.5 text-[11px] font-medium ${
+                    latestPayment.status === "verified"
+                      ? "bg-ink text-paper"
+                      : latestPayment.status === "rejected"
+                        ? "bg-crimson text-white"
+                        : "border border-ink/30 bg-stone text-ink"
+                  }`}
+                >
+                  {latestPayment.status === "verified"
+                    ? "Verified"
+                    : latestPayment.status === "rejected"
+                      ? "Rejected"
+                      : "Pending Verification"}
+                </span>
+              </div>
+
+              <dl className="mt-4 space-y-2.5 text-xs">
+                <div className="flex justify-between gap-3">
+                  <dt className="text-ink-muted">UTR / Ref ID</dt>
+                  <dd className="break-all font-mono font-semibold text-ink">
+                    {latestPayment.transactionId}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-ink-muted">Amount</dt>
+                  <dd className="font-semibold text-ink">
+                    ₹{latestPayment.amount.toLocaleString("en-IN")}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-ink-muted">Method</dt>
+                  <dd className="text-ink-secondary">
+                    {PAYMENT_METHOD_LABELS[latestPayment.paymentMethod]}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-ink-muted">Payer</dt>
+                  <dd className="text-right text-ink">
+                    {latestPayment.payerName || "—"}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-ink-muted">Paid Date</dt>
+                  <dd className="font-mono text-ink-secondary">
+                    {latestPayment.paidAtDate}
+                  </dd>
+                </div>
+                {latestPayment.proofUrl ? (
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-ink-muted">Receipt</dt>
+                    <dd>
+                      <a
+                        href={latestPayment.proofUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-crimson hover:underline"
+                      >
+                        View Receipt ↗
+                      </a>
+                    </dd>
+                  </div>
+                ) : null}
+              </dl>
+
+              {latestPayment.authorNote ? (
+                <p className="mt-3 rounded-sm bg-paper px-3 py-2 text-xs text-ink-secondary">
+                  <strong className="text-ink">Author Note:</strong>{" "}
+                  {latestPayment.authorNote}
+                </p>
+              ) : null}
+
+              {latestPayment.adminNote ? (
+                <p className="mt-3 rounded-sm bg-paper px-3 py-2 text-xs text-ink-secondary">
+                  <strong className="text-ink">Editorial Note:</strong>{" "}
+                  {latestPayment.adminNote}
+                </p>
+              ) : null}
+
+              {latestPayment.status === "pending_verification" ? (
+                <div className="mt-4">
+                  <PaymentVerificationActions
+                    paymentId={latestPayment.id}
+                    transactionId={latestPayment.transactionId}
+                    compact
+                  />
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
           {paper.status === "copyright_signed" ? (
             <PublishPaperForm
               paperId={paper.paperId}
